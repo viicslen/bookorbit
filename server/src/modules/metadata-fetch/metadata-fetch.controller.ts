@@ -1,5 +1,6 @@
 import { Controller, Get, MessageEvent, Query, Sse } from '@nestjs/common';
 import {
+  CONCRETE_BOOK_MEDIA_KINDS,
   CoverMedia,
   METADATA_PROVIDER_STATUS_EVENT,
   MetadataCacheRequestPolicy,
@@ -12,6 +13,7 @@ import {
 import { filter, map, Observable } from 'rxjs';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { McpTool } from '../../common/decorators/mcp-tool.decorator';
 import type { CacheDirective } from '../../common/provider-cache/provider-cache-spec';
 import type { RequestUser } from '../../common/types/request-user';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
@@ -87,6 +89,22 @@ export class MetadataFetchController {
   }
 
   @Sse('stream')
+  @McpTool({
+    name: 'search_book_metadata',
+    description:
+      'Look a book up across the metadata providers to find its exact edition, authors, series and ISBNs before requesting it. Returns provider events; candidate events carry provider and providerId.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', maxLength: 500 },
+        author: { type: 'string', maxLength: 255 },
+        isbn: { type: 'string', maxLength: 30 },
+        mediaKind: { type: 'string', enum: [...CONCRETE_BOOK_MEDIA_KINDS] },
+        resultsPerProvider: { type: 'integer', minimum: 1 },
+      },
+      additionalProperties: false,
+    },
+  })
   async stream(@Query() dto: MetadataSearchDto, @CurrentUser() user: RequestUser): Promise<Observable<MessageEvent>> {
     const storedContext = dto.bookId ? await this.metadataFetchService.getStoredProviderContext(dto.bookId, user) : null;
     const existingProviderIds = storedContext?.providerIds ?? {};

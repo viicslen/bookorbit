@@ -1,8 +1,9 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
-import { AuditAction, AuditResource, Permission } from '@bookorbit/types';
+import { AuditAction, AuditResource, BOOK_REQUEST_LIST_VIEWS, BOOK_REQUEST_MEDIA_KINDS, BOOK_REQUEST_STATUSES, Permission } from '@bookorbit/types';
 
 import { Auditable } from '../../common/decorators/auditable.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { McpTool } from '../../common/decorators/mcp-tool.decorator';
 import { RequireAnyPermission } from '../../common/decorators/require-any-permission.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import type { RequestUser } from '../../common/types/request-user';
@@ -21,6 +22,34 @@ export class BookRequestController {
   constructor(private readonly service: BookRequestService) {}
 
   @Post()
+  @McpTool({
+    name: 'create_book_request',
+    description:
+      'Ask for a book to be added to the library. Check it with check_book_availability first. Passing the provider and providerId of a search_book_metadata result as providerKey and providerId, plus its ISBN, makes the match exact.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', maxLength: 500 },
+        mediaKind: { type: 'string', enum: [...BOOK_REQUEST_MEDIA_KINDS] },
+        authors: { type: 'array', items: { type: 'string' }, maxItems: 50 },
+        subtitle: { type: 'string' },
+        seriesName: { type: 'string' },
+        seriesIndex: { type: 'integer', minimum: 0 },
+        isbn10: { type: 'string' },
+        isbn13: { type: 'string' },
+        publishedYear: { type: 'integer' },
+        language: { type: 'string', description: 'Language code, such as en' },
+        coverUrl: { type: 'string', format: 'uri' },
+        providerKey: { type: 'string' },
+        providerId: { type: 'string' },
+        preferredFormats: { type: 'array', items: { type: 'string' }, description: 'File formats in order of preference, such as epub' },
+        targetLibraryId: { type: 'integer', minimum: 1 },
+        note: { type: 'string', maxLength: 2000 },
+      },
+      required: ['title', 'mediaKind'],
+      additionalProperties: false,
+    },
+  })
   @Auditable({
     action: AuditAction.BookRequestCreate,
     resource: AuditResource.BookRequest,
@@ -51,6 +80,22 @@ export class BookRequestController {
   }
 
   @Get()
+  @McpTool({
+    name: 'list_book_requests',
+    description: 'List the book requests you made or follow, newest first, with their status and download progress.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        q: { type: 'string', description: 'Filter by title or author' },
+        status: { type: 'string', enum: [...BOOK_REQUEST_STATUSES] },
+        view: { type: 'string', enum: [...BOOK_REQUEST_LIST_VIEWS] },
+        mediaKind: { type: 'string', enum: [...BOOK_REQUEST_MEDIA_KINDS] },
+        page: { type: 'integer', minimum: 1 },
+        limit: { type: 'integer', minimum: 1, maximum: 100 },
+      },
+      additionalProperties: false,
+    },
+  })
   listMine(@Query() query: ListBookRequestsDto, @CurrentUser() user: RequestUser) {
     return this.service.listMine(query, user);
   }
@@ -106,11 +151,44 @@ export class BookRequestController {
    */
   @Post('availability')
   @HttpCode(HttpStatus.OK)
+  @McpTool({
+    name: 'check_book_availability',
+    description: 'Check whether books are already in the library or already requested, before requesting them.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        items: {
+          type: 'array',
+          maxItems: 50,
+          items: {
+            type: 'object',
+            properties: {
+              title: { type: 'string' },
+              mediaKind: { type: 'string', enum: [...BOOK_REQUEST_MEDIA_KINDS] },
+              author: { type: 'string' },
+              isbn13: { type: 'string' },
+              providerKey: { type: 'string' },
+              providerId: { type: 'string' },
+            },
+            required: ['title', 'mediaKind'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['items'],
+      additionalProperties: false,
+    },
+  })
   checkAvailability(@Body() dto: CheckAvailabilityDto, @CurrentUser() user: RequestUser) {
     return this.service.checkAvailability(dto.items, user);
   }
 
   @Get(':id')
+  @McpTool({
+    name: 'get_book_request',
+    description: 'Show one book request with its status, attempts and downloads.',
+    inputSchema: { type: 'object', properties: { id: { type: 'integer', minimum: 1 } }, required: ['id'], additionalProperties: false },
+  })
   getOne(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: RequestUser) {
     return this.service.getOne(id, user);
   }
@@ -146,6 +224,19 @@ export class BookRequestController {
 
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
+  @McpTool({
+    name: 'cancel_book_request',
+    description: 'Cancel a book request that has not been fulfilled yet.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'integer', minimum: 1 },
+        deleteFiles: { type: 'boolean', description: 'Also delete files already downloaded for it' },
+      },
+      required: ['id'],
+      additionalProperties: false,
+    },
+  })
   @Auditable({
     action: AuditAction.BookRequestCancel,
     resource: AuditResource.BookRequest,
