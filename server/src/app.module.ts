@@ -124,6 +124,7 @@ import { StoryGuidesModule } from './modules/story-guides/story-guides.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { SetupOverviewModule } from './modules/setup-overview/setup-overview.module';
 import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
+import { McpModule } from './modules/mcp/mcp.module';
 
 @Module({
   imports: [
@@ -257,6 +258,7 @@ import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
     SetupOverviewModule,
     BulkRunsModule,
     BookGenerationModule,
+    McpModule,
   ],
   providers: [
     // Before the audit interceptor, so an audited route records the book the request now lands on.
